@@ -4,7 +4,10 @@
   "main": "index.js",
   "scripts": {
     "dev": "tsx src/agents.ts",
-    "dev:task": "tsx src/agents.ts"
+    "planner": "tsx src/agents.ts --agent=planner",
+    "coder": "tsx src/agents.ts --agent=coder",
+    "tester": "tsx src/agents.ts --agent=tester",
+    "reviewer": "tsx src/agents.ts --agent=reviewer"
   },
   "keywords": [],
   "author": "",

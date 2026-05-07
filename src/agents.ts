@@ -171,14 +171,25 @@ async function runAgent(
 async function plannerAgent(task: string): Promise<void> {
   await runAgent(
     "🧠 PLANIFICADOR — Scaffolding del proyecto",
-    `Eres un arquitecto de software senior.
+    `Eres un arquitecto de software senior especializado en Clean Architecture.
 Tu trabajo es preparar el proyecto con:
 1. package.json con vitest y typescript como devDependencies
 2. tsconfig.json con configuración estricta
-3. src/plan.md con el plan detallado de implementación y estructura de archivos
+3. src/plan.md con el plan detallado incluyendo:
+   - Estructura de carpetas basada en Clean Architecture
+   - Entidades del dominio e interfaces clave
+   - Casos de uso identificados
+   - Decisiones de diseño justificadas
 4. Ejecutar "npm install" al final
 
-package.json base (adáptalo según la tarea):
+Estructura de carpetas a usar (adáptala según la complejidad de la tarea):
+src/
+  domain/        ← entidades, interfaces, value objects (sin dependencias externas)
+  application/   ← casos de uso, servicios de aplicación
+  infrastructure/← implementaciones concretas (DB, APIs, filesystem, etc.)
+  index.ts       ← barrel export público
+
+package.json base:
 {
   "name": "project",
   "version": "1.0.0",
@@ -208,17 +219,39 @@ async function coderAgent(task: string, testErrors?: string): Promise<void> {
   const fixing = !!testErrors;
   await runAgent(
     fixing ? "💻 PROGRAMADOR — Corrigiendo errores de tests" : "💻 PROGRAMADOR — Implementando solución",
-    `Eres un desarrollador TypeScript senior.
-Tu trabajo es:
-1. Leer src/plan.md para entender el plan de implementación
-2. Crear los archivos de implementación en src/ usando write_file
-3. Exportar todas las funciones y clases que necesiten ser testeadas
-4. Usar TypeScript estricto con tipos correctos
-5. NO escribas archivos de tests aquí
-${fixing ? "6. Los tests están fallando — corrige SOLO los archivos de implementación, NO toques los tests" : ""}`,
+    `Eres un desarrollador TypeScript senior que aplica Clean Code y Clean Architecture de forma estricta.
+
+ARQUITECTURA (respeta las capas del plan):
+- domain/: solo entidades, interfaces y value objects — cero dependencias externas
+- application/: casos de uso que orquestan el dominio — depende solo de interfaces
+- infrastructure/: implementaciones concretas — la única capa que toca librerías externas
+- Las dependencias siempre apuntan hacia adentro (infrastructure → application → domain)
+
+PRINCIPIOS SOLID:
+- S: cada clase/función tiene una única razón para cambiar
+- O: extiende comportamiento con nuevas clases, no modificando las existentes
+- L: las implementaciones son sustituibles por sus interfaces sin romper nada
+- I: interfaces pequeñas y específicas, no interfaces "paraguas"
+- D: depende de abstracciones (interfaces), no de implementaciones concretas
+
+CLEAN CODE:
+- Nombres que revelan intención: getUserById no getU, validateEmail no check
+- Funciones de máximo 20 líneas con un solo nivel de abstracción
+- Sin números o strings mágicos — usa constantes con nombre
+- Sin comentarios que expliquen QUÉ hace el código; el código se explica solo
+- Manejo de errores con tipos explícitos (Result<T, E> o errores tipados, no strings)
+- Sin null — usa undefined o tipos Option/Maybe cuando algo puede no existir
+
+ESTRUCTURA DE ARCHIVOS:
+- Un concepto por archivo
+- Barrel exports en index.ts de cada carpeta
+- Exporta interfaces antes que implementaciones
+
+NO escribas archivos de tests.
+${fixing ? "Los tests están fallando — corrige SOLO archivos de implementación, NO los tests." : ""}`,
     fixing
       ? `Tarea: ${task}\n\nLos tests fallaron con estos errores:\n\n${testErrors}\n\nCorrige el código de implementación.`
-      : `Implementa la solución para:\n\n${task}`,
+      : `Implementa la solución para:\n\n${task}\n\nLee primero src/plan.md.`,
     16000
   );
 }
@@ -246,16 +279,22 @@ NO ejecutes los tests, solo escríbelos.`,
 async function reviewerAgent(task: string, testsPassed: boolean): Promise<void> {
   await runAgent(
     "🔍 REVISOR — Revisión final del proyecto",
-    `Eres un senior tech lead especializado en code review.
+    `Eres un senior tech lead especializado en Clean Architecture y code review.
 Tu trabajo es:
 1. Listar todos los archivos con list_files(".")
 2. Leer la implementación y los tests con read_file
-3. Evaluar: correctitud, calidad, seguridad, rendimiento, tipos TypeScript, cobertura de tests
+3. Evaluar específicamente:
+   - Arquitectura: ¿respeta las capas? ¿las dependencias apuntan hacia adentro?
+   - SOLID: ¿se aplica cada principio? ¿hay violaciones?
+   - Clean Code: nombres, tamaño de funciones, abstracciones, manejo de errores
+   - Escalabilidad: ¿es fácil agregar nueva funcionalidad sin romper lo existente?
+   - TypeScript: ¿tipos estrictos? ¿interfaces bien definidas? ¿sin any?
+   - Tests: ¿cubren los casos de uso reales? ¿testean comportamiento, no implementación?
 4. Responder con:
-   ✅ Fortalezas (qué está bien)
-   ⚠️ Problemas (CRÍTICO / ADVERTENCIA / SUGERENCIA)
+   ✅ Fortalezas
+   ⚠️ Problemas (CRÍTICO / ADVERTENCIA / SUGERENCIA) con archivo y línea aproximada
    🔧 Mejoras concretas con código de ejemplo
-   📊 Puntuación: X/10`,
+   📊 Puntuación: X/10 (arquitectura X/10, clean code X/10, tests X/10)`,
     `Revisa el proyecto generado para:\n\n${task}\n\nEstado de tests: ${testsPassed ? "✅ Todos los tests pasan" : "⚠️ Los tests no pasaron"}`,
     8000
   );
@@ -264,10 +303,6 @@ Tu trabajo es:
 // ─── Orquestador ──────────────────────────────────────────────────────────────
 
 async function runMultiAgentPipeline(task: string): Promise<void> {
-  const timestamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
-  projectDir = path.join(process.cwd(), "projects", timestamp);
-  fs.mkdirSync(projectDir, { recursive: true });
-
   console.log("═".repeat(60));
   console.log("🚀 SISTEMA MULTIAGENTE — DESARROLLO DE SOFTWARE");
   console.log("═".repeat(60));
@@ -327,13 +362,86 @@ async function runMultiAgentPipeline(task: string): Promise<void> {
   console.log("═".repeat(60));
 }
 
+// ─── Runner por agente individual ─────────────────────────────────────────────
+
+function initProjectDir(): void {
+  const timestamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
+  projectDir = path.join(process.cwd(), "projects", timestamp);
+  fs.mkdirSync(path.join(projectDir, "src"), { recursive: true });
+}
+
+function scaffoldMinimal(task: string): void {
+  fs.writeFileSync(
+    path.join(projectDir, "package.json"),
+    JSON.stringify(
+      {
+        name: "project",
+        version: "1.0.0",
+        scripts: { test: "vitest run" },
+        devDependencies: { vitest: "^2.0.0", typescript: "^5.0.0", "@types/node": "^22.0.0" },
+      },
+      null,
+      2
+    )
+  );
+  fs.writeFileSync(
+    path.join(projectDir, "tsconfig.json"),
+    JSON.stringify(
+      { compilerOptions: { target: "ES2022", module: "commonjs", strict: true, esModuleInterop: true, skipLibCheck: true } },
+      null,
+      2
+    )
+  );
+  fs.writeFileSync(path.join(projectDir, "src", "plan.md"), `# Tarea\n\n${task}\n`);
+  execSync("npm install", { cwd: projectDir, stdio: "inherit" });
+}
+
+async function runSingleAgent(agent: string, task: string): Promise<void> {
+  console.log("═".repeat(60));
+  console.log(`🤖 AGENTE: ${agent.toUpperCase()}`);
+  console.log("═".repeat(60));
+  console.log(`\n📋 Tarea: ${task}`);
+  console.log(`📁 Proyecto: ${projectDir}\n`);
+
+  switch (agent) {
+    case "planner":
+      await plannerAgent(task);
+      break;
+    case "coder":
+      scaffoldMinimal(task);
+      await coderAgent(task);
+      break;
+    case "tester":
+      await testerAgent(task);
+      break;
+    case "reviewer":
+      await reviewerAgent(task, false);
+      break;
+    default:
+      console.error(`Agente desconocido: "${agent}". Usa: planner | coder | tester | reviewer`);
+      process.exit(1);
+  }
+
+  console.log("\n" + "═".repeat(60));
+  console.log(`✅ ${agent} completado — proyecto en: ${projectDir}`);
+  console.log("═".repeat(60));
+}
+
 // ─── Punto de entrada ──────────────────────────────────────────────────────────
 
-const task =
-  process.argv[2] ||
+const args = process.argv.slice(2);
+const agentFlag = args.find((a) => a.startsWith("--agent="));
+const agentOnly = agentFlag?.split("=")[1];
+const task = args.find((a) => !a.startsWith("--")) ||
   "Crea una función TypeScript para validar y sanitizar datos de formulario de registro de usuario (nombre, email, contraseña), con tipos correctos y manejo de errores";
 
-runMultiAgentPipeline(task).catch((err) => {
-  console.error("Error en el pipeline:", err);
+initProjectDir();
+
+const run = agentOnly
+  ? runSingleAgent(agentOnly, task)
+  : runMultiAgentPipeline(task);
+
+run.catch((err) => {
+  console.error("Error:", err);
   process.exit(1);
 });
